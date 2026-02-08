@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Joc dels Aliments</title>
+    <style>
+        :root {
+            --fruita: #ff5f6d;
+            --verdura: #43ad4b;
+            --carn: #e94057;
+            --fons: #fff5e6;
+            --text: #2d3436;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--fons);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--text);
+        }
+
+        #game-container {
+            background: white;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 25px;
+            padding: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+            border: 4px solid #ffbc6d;
+        }
+
+        .hidden { display: none; }
+
+        h1 { color: var(--fruita); font-size: 2em; margin-bottom: 10px; }
+        p.desc { font-size: 1.1em; margin-bottom: 20px; line-height: 1.4; }
+
+        .btn {
+            background: #ffbc6d;
+            color: white;
+            border: none;
+            padding: 18px;
+            margin: 10px 0;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: bold;
+            width: 100%;
+            transition: all 0.2s;
+            box-shadow: 0 5px 0 #e6a550;
+        }
+
+        .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #e6a550; }
+
+        .option-btn { background: white; color: var(--text); border: 3px solid #eee; box-shadow: 0 5px 0 #ddd; }
+        .option-btn:active { box-shadow: 0 1px 0 #ddd; }
+
+        .progress-container {
+            width: 100%;
+            background-color: #eee;
+            border-radius: 20px;
+            height: 18px;
+            margin: 15px 0;
+            overflow: hidden;
+            border: 2px solid #ddd;
+        }
+
+        #progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #ffc371, #ff5f6d);
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+
+        .sentence { font-size: 1.3em; margin: 25px 0; font-weight: 600; min-height: 60px; }
+        .blank { color: #ff5f6d; text-decoration: underline; }
+
+        .feedback {
+            margin: 15px 0;
+            padding: 20px;
+            border-radius: 15px;
+            font-size: 1.4em;
+            font-weight: bold;
+            animation: pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes pop { 0% { transform: scale(0.5); } 100% { transform: scale(1); } }
+
+        .correct { background-color: #d1f7d6; color: #1b5e20; }
+        .incorrect { background-color: #ffdce0; color: #c62828; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="start-screen">
+        <h1>🍎 Menjem sa! 🥦</h1>
+        <p class="desc">Benvinguts al joc dels aliments. Tria la paraula correcta per completar la frase.</p>
+        <button class="btn" onclick="startGame()">Comença a jugar</button>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <div class="progress-container"><div id="progress-bar"></div></div>
+        <div id="question-info" style="font-weight: bold; color: #888;">Pregunta 1 de 20</div>
+        <div class="sentence" id="sentence-text"></div>
+        <div id="options-container"></div>
+        <div id="feedback-area" class="feedback hidden"></div>
+        <button id="next-btn" class="btn hidden" onclick="nextQuestion()">Següent ➔</button>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h1>Final de la partida!</h1>
+        <p id="final-score" style="font-size: 1.5em; font-weight: bold;"></p>
+        <button class="btn" onclick="resetGame()">Tornar a jugar 🔄</button>
+    </div>
+</div>
+
+<script>
+    const foodData = [
+        { s: "M'agrada menjar <span class='blank'>____</span> vermelles a la primavera.", a: "maduixes", o: ["maduixes", "cebes", "ous"] },
+        { s: "La <span class='blank'>____</span> és una fruita molt gran i té molta aigua.", a: "síndria", o: ["síndria", "figa", "poma"] },
+        { s: "El mico menja un <span class='blank'>____</span>.", a: "plàtan", o: ["plàtan", "rave", "pollastre"] },
+        { s: "Per fer una amanida necessito <span class='blank'>____</span> verd.", a: "enciam", o: ["enciam", "lluç", "meló"] },
+        { s: "La <span class='blank'>____</span> és taronja i bona per a la vista.", a: "pastanaga", o: ["pastanaga", "api", "vedella"] },
+        { s: "El <span class='blank'>____</span> sembla un arbre petit i verd.", a: "bròquil", o: ["bròquil", "all", "pernil"] },
+        { s: "Tallem la <span class='blank'>____</span> i ens fa plorar els ulls.", a: "ceba", o: ["ceba", "poma", "truita"] },
+        { s: "El <span class='blank'>____</span> és una hortalissa vermella per fer amanides.", a: "tomàquet", o: ["tomàquet", "cogombre", "fífil"] },
+        { s: "La gallina pon <span class='blank'>____</span>.", a: "ous", o: ["ous", "patates", "llom"] },
+        { s: "M'agrada el <span class='blank'>____</span> a la planxa amb llimona.", a: "lluç", o: ["lluç", "porc", "cirera"] },
+        { s: "La <span class='blank'>____</span> és carn de vaca molt bona.", a: "vedella", o: ["vedella", "sardina", "carbassa"] },
+        { s: "El <span class='blank'>____</span> es menja per Nadal i té moltes espines.", a: "bacallà", o: ["bacallà", "pollastre", "plàtan"] },
+        { s: "M'agrada l'entrepà de <span class='blank'>____</span> salat.", a: "pernil", o: ["pernil", "magrana", "pèsol"] },
+        { s: "El <span class='blank'>____</span> és un peix blau molt petit.", a: "seitó", o: ["seitó", "xai", "albergínia"] },
+        { s: "A l'estiu mengem <span class='blank'>____</span> dolç de postres.", a: "meló", o: ["meló", "all", "moniato"] },
+        { s: "La <span class='blank'>____</span> és lila per fora i blanca per dins.", a: "albergínia", o: ["albergínia", "maduixa", "ceba"] },
+        { s: "Fem servir l' <span class='blank'>____</span> per donar gust al menjar, és blanc.", a: "all", o: ["all", "maduixa", "bacallà"] },
+        { s: "La <span class='blank'>____</span> es cull a la tardor i és de color taronja.", a: "carbassa", o: ["carbassa", "lluç", "cogombre"] },
+        { s: "El <span class='blank'>____</span> és carn blanca que es fa al forn.", a: "pollastre", o: ["pollastre", "sardina", "api"] },
+        { s: "Per sopar vull una <span class='blank'>____</span> de patates i ous.", a: "truita", o: ["truita", "poma", "remolatxa"] }
+    ];
+
+    let currentIdx = 0;
+    let score = 0;
+
+    function startGame() {
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        currentIdx = 0;
+        score = 0;
+        showQuestion();
+    }
+
+    function showQuestion() {
+        const q = foodData[currentIdx];
+        document.getElementById('question-info').innerText = `Pregunta ${currentIdx + 1} de 20`;
+        document.getElementById('sentence-text').innerHTML = q.s;
+        document.getElementById('feedback-area').classList.add('hidden');
+        document.getElementById('next-btn').classList.add('hidden');
+        
+        const optionsDiv = document.getElementById('options-container');
+        optionsDiv.innerHTML = '';
+        
+        q.o.sort(() => Math.random() - 0.5).forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'btn option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => checkAnswer(opt, q.a);
+            optionsDiv.appendChild(btn);
+        });
+
+        document.getElementById('progress-bar').style.width = (currentIdx / 20) * 100 + "%";
+    }
+
+    function checkAnswer(selected, correct) {
+        const feedback = document.getElementById('feedback-area');
+        feedback.classList.remove('hidden');
+        
+        const allOptions = document.querySelectorAll('.option-btn');
+        allOptions.forEach(b => b.disabled = true);
+
+        if (selected === correct) {
+            feedback.innerText = "Molt bé! ✨";
+            feedback.className = "feedback correct";
+            score++;
+        } else {
+            feedback.innerText = "No ho has encertat ❌";
+            feedback.className = "feedback incorrect";
+        }
+        
+        document.getElementById('next-btn').classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+        currentIdx++;
+        if (currentIdx < foodData.length) {
+            showQuestion();
+        } else {
+            showResults();
+        }
+    }
+
+    function showResults() {
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        let missatge = score >= 15 ? "Ets un expert/a!" : "Bon intent!";
+        document.getElementById('final-score').innerText = `${missatge} Has aconseguit ${score} de 20 punts.`;
+    }
+
+    function resetGame() {
+        startGame();
+    }
+</script>
+
+</body>
+</html>
